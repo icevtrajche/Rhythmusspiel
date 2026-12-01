@@ -1,47 +1,49 @@
-# Svelte + TS + Vite
+# BEATDROP ★ Hyper Nightcore Mix
 
-This template should help get you started developing with Svelte and TypeScript in Vite.
+A DDR/StepMania-style 4-lane rhythm game for the browser, built with Svelte 5 + TypeScript + Vite.
+All music is original and synthesized live in your browser, and every chart is generated from that music, so the arrows land on sounds you can actually hear.
 
-## Recommended IDE Setup
-
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).
-
-## Need an official Svelte framework?
-
-Check out [SvelteKit](https://github.com/sveltejs/kit#readme), which is also powered by Vite. Deploy anywhere with its serverless-first approach and adapt to various platforms, with out of the box support for TypeScript, SCSS, and Less, and easily-added support for mdsvex, GraphQL, PostCSS, Tailwind CSS, and more.
-
-## Technical considerations
-
-**Why use this over SvelteKit?**
-
-- It brings its own routing solution which might not be preferable for some users.
-- It is first and foremost a framework that just happens to use Vite under the hood, not a Vite app.
-
-This template contains as little as possible to get started with Vite + TypeScript + Svelte, while taking into account the developer experience with regards to HMR and intellisense. It demonstrates capabilities on par with the other `create-vite` templates and is a good starting point for beginners dipping their toes into a Vite + Svelte project.
-
-Should you later need the extended capabilities and extensibility provided by SvelteKit, the template has been structured similarly to SvelteKit so that it is easy to migrate.
-
-**Why `global.d.ts` instead of `compilerOptions.types` inside `jsconfig.json` or `tsconfig.json`?**
-
-Setting `compilerOptions.types` shuts out all other types not explicitly listed in the configuration. Using triple-slash references keeps the default TypeScript setting of accepting type information from the entire workspace, while also adding `svelte` and `vite/client` type information.
-
-**Why include `.vscode/extensions.json`?**
-
-Other templates indirectly recommend extensions via the README, but this file allows VS Code to prompt the user to install the recommended extension upon opening the project.
-
-**Why enable `allowJs` in the TS template?**
-
-While `allowJs: false` would indeed prevent the use of `.js` files in the project, it does not prevent the use of JavaScript syntax in `.svelte` files. In addition, it would force `checkJs: false`, bringing the worst of both worlds: not being able to guarantee the entire codebase is TypeScript, and also having worse typechecking for the existing JavaScript. In addition, there are valid use cases in which a mixed codebase may be relevant.
-
-**Why is HMR not preserving my local component state?**
-
-HMR state preservation comes with a number of gotchas! It has been disabled by default in both `svelte-hmr` and `@sveltejs/vite-plugin-svelte` due to its often surprising behavior. You can read the details [here](https://github.com/rixo/svelte-hmr#svelte-hmr).
-
-If you have state that's important to retain within a component, consider creating an external store which would not be replaced by HMR.
-
-```ts
-// store.ts
-// An extremely simple external store
-import { writable } from 'svelte/store'
-export default writable(0)
+```bash
+npm install
+npm run dev     # play at http://localhost:5173
+npm run build   # production build in dist/
+npm run check   # svelte-check + tsc
 ```
+
+## Features
+
+- **8 songs**: five new nightcore-style tracks (168–190 BPM: happy hardcore, kawaii, J-core, eurobeat and speedcore) plus remakes of the original three (synthwave, chiptune, darksynth).
+- **4 difficulties per song** (Easy / Normal / Hard / Expert) with levels 1–15 and a DDR-style **groove radar** (stream, voltage, air, freeze, chaos).
+- **Old-school skin**: chunky arrows coloured by rhythm (red quarters, blue eighths, yellow sixteenths …), grey step-zone receptors that flash on the beat, striped green freeze arrows, chrome judgement text and a segmented life gauge.
+- **Judgements**: MARVELOUS (±18 ms), PERFECT (±40 ms), GREAT (±75 ms), GOOD (±120 ms), MISS, plus freeze OK/NG.
+- **Combo multiplier**: ×2 at 10 combo, ×3 at 25 and ×4 at 50.
+- **Unstable-rate bar**: osu!-style hit-error meter with live UR and average offset, FAST/SLOW indicators, and a timing graph on the results screen. If you're consistently early or late, the results screen offers a one-click offset fix.
+- **Mods**: EZ, NF, HT, HR, SD, PF, DT, **NC** (sped up *and* pitched up, real nightcore), HD, SU (Sudden), FL (Flashlight), MR (Mirror), RD (Random), RV (Reverse/upscroll), AT (Autoplay).
+- **Music wheel song select** with jacket art, live song previews, personal bests and clear lamps (CLEAR / FC / PFC / MFC).
+- **Interactive tutorial**: five short lessons (tapping, timing & UR, jumps, freeze arrows, combo multiplier).
+- **Options**: scroll speed, key rebinding, audio offset, volumes, hit sounds, arrow colour mode, background dim.
+- Keyboard (D F J K or the arrow keys), and touch on phones/tablets.
+
+## Controls
+
+| Where       | Keys |
+|-------------|------|
+| Gameplay    | `D` `F` `J` `K` or `←` `↓` `↑` `→` · `Esc` pause |
+| Song select | `↑↓` song · `←→` difficulty · `Tab` mods · `R` random · `O` options · `T` tutorial · `Enter` start |
+| Results     | `Enter` continue · `R` retry |
+
+## How it works
+
+```
+src/lib/music/    songs.ts       song definitions: chord loops, melodies, arrangement
+                  composer.ts    sections + layers → note events
+                  synth.ts       offline DSP synth (supersaws, FM piano, drums, sidechain, reverb, delay)
+                  render.worker  renders songs in a Web Worker
+src/lib/game/     chartGenerator generates charts from the music events
+                  engine.ts      judgements, freeze arrows, combo multiplier, life, mods, UR
+                  renderer.ts    canvas playfield + HUD (sprites, effects, UR bar)
+                  session.ts     audio-clock sync, input, pause, end of stage
+src/lib/screens/  Svelte screens: title, song select, mods, options, gameplay, results, tutorial
+```
+
+Timing follows the audio clock (`AudioContext.getOutputTimestamp`) and uses the key event's own timestamp, so judgements don't depend on frame rate. Settings and scores are stored in `localStorage`.

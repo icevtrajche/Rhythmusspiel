@@ -1,75 +1,234 @@
+/* BEATDROP — early-2010s arcade theme: glossy panels, chrome type, stripes. */
 :root {
-  --bg-dark: #0a0a12;
-  --bg-panel: #11111e;
-  --bg-card: #16162a;
-  --border: rgba(255, 255, 255, 0.08);
-  --text: #e4e4e7;
-  --text-dim: #9ca3af;
-  --text-muted: #6b7280;
-  --accent: #fbbf24;
-  --accent-dim: rgba(251, 191, 36, 0.15);
+  --bg: #07060f;
+  --panel: rgba(18, 15, 38, 0.86);
+  --line: rgba(255, 255, 255, 0.16);
+  --text: #f2f4ff;
+  --dim: #a9b0d0;
+  --muted: #6c7294;
+  --cyan: #2fe6ff;
+  --pink: #ff3fa4;
+  --yellow: #ffd23f;
+  --green: #4dff88;
+  --purple: #a855f7;
+  --red: #ff3355;
   --easy: #22d3ee;
-  --normal: #fbbf24;
-  --hard: #ef4444;
-  --perfect: #fbbf24;
-  --great: #22d3ee;
-  --good: #a3e635;
-  --miss: #ef4444;
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  --normal: #facc15;
+  --hard: #f43f5e;
+  --expert: #a855f7;
+  --font-display: 'Arial Black', 'Arial Bold', Gadget, 'Segoe UI Black', 'Helvetica Neue', Arial, sans-serif;
+  --font-ui: 'Trebuchet MS', 'Segoe UI', 'Lucida Grande', Tahoma, system-ui, sans-serif;
+  --font-mono: Consolas, 'Lucida Console', Menlo, 'Courier New', monospace;
+  color-scheme: dark;
 }
 
 * {
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
-  font: 16px/150% var(--sans);
-  background: var(--bg-dark);
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg);
   color: var(--text);
+  font: 15px/1.4 var(--font-ui);
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  color-scheme: dark;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
+#app,
 main {
-  min-height: 100svh;
-}
-
-h1 {
-  margin: 0;
-  font-weight: 800;
-  letter-spacing: -1px;
-}
-
-h2 {
-  margin: 0 0 12px;
-  font-size: 14px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 1.5px;
-  color: var(--text-dim);
-}
-
-kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-bottom-width: 3px;
-  font: 700 18px var(--sans);
-  color: var(--text);
+  position: fixed;
+  inset: 0;
 }
 
 button {
   font: inherit;
-  cursor: pointer;
-  border: none;
-  background: none;
   color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+/* Shared menu backdrop: deep gradient, neon glows, diagonal stripes, scanlines. */
+.arcade-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 15% -10%, rgba(255, 63, 164, 0.38), transparent 55%),
+    radial-gradient(ellipse at 110% 110%, rgba(47, 230, 255, 0.28), transparent 55%),
+    linear-gradient(160deg, #150b33 0%, #07060f 62%, #0a0f24 100%);
+}
+
+.arcade-bg::before {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.035) 0 14px,
+    transparent 14px 28px
+  );
+  animation: stripes 18s linear infinite;
+}
+
+.arcade-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
+}
+
+@keyframes stripes {
+  to {
+    transform: translate(56px, 0);
+  }
+}
+
+/* Chrome headline text. */
+.chrome {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 900;
+  background: linear-gradient(180deg, #ffffff 0%, #e3e9ff 44%, #7d87b8 50%, #c7d2ff 74%, #ffffff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 #050510) drop-shadow(0 0 10px rgba(120, 180, 255, 0.45));
+}
+
+/* Glossy panel. */
+.panel {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 48%, rgba(0, 0, 0, 0.12) 52%, rgba(0, 0, 0, 0.2)),
+    var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 10px 30px rgba(0, 0, 0, 0.55);
+}
+
+/* Skewed parallelogram title chip. */
+.skew-chip {
+  display: inline-block;
+  transform: skewX(-14deg);
+  padding: 6px 22px;
+  background: linear-gradient(180deg, #ff5fb5, #c2186b);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 4px 14px rgba(255, 63, 164, 0.45);
+}
+
+.skew-chip > * {
+  display: inline-block;
+  transform: skewX(14deg);
+}
+
+/* Arcade button. */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 120px;
+  padding: 10px 22px;
+  font: italic 900 14px var(--font-display);
+  letter-spacing: 1px;
+  color: #fff;
+  text-shadow: 0 1px 0 #000;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: linear-gradient(180deg, #5b6595 0%, #2c3258 50%, #20254a 51%, #3a4275 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 4px 0 #0b0d1d,
+    0 6px 16px rgba(0, 0, 0, 0.5);
+  transition: transform 0.08s, filter 0.15s;
+}
+
+.btn:hover {
+  filter: brightness(1.2);
+}
+
+.btn:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 1px 0 #0b0d1d;
+}
+
+.btn.primary {
+  background: linear-gradient(180deg, #ff8ccc 0%, #ff3fa4 50%, #d61f82 51%, #ff4fae 100%);
+}
+
+.btn.go {
+  background: linear-gradient(180deg, #8dffbf 0%, #29d978 50%, #13a85a 51%, #2fe887 100%);
+  color: #04210f;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* Key hint chips like [ENTER] Start. */
+.kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  margin-right: 4px;
+  font: 700 11px var(--font-mono);
+  text-align: center;
+  color: #0c0c18;
+  background: linear-gradient(180deg, #ffffff, #c9cfe6);
+  border-radius: 4px;
+  box-shadow: 0 2px 0 #6b7294;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(3, 2, 10, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.overlay .backdrop {
+  position: absolute;
+  inset: 0;
+  cursor: default;
+}
+
+.blink {
+  animation: blink 1s steps(2, start) infinite;
+}
+
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcade-bg::before {
+    animation: none;
+  }
 }
