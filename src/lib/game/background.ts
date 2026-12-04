@@ -130,7 +130,7 @@ export class StageBackground {
     ctx.strokeStyle = rgba(c2, 0.55 + 0.3 * pulse);
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    const phase = (sec * 0.9) % 1;
+    const phase = fract(sec * 0.9);
     for (let i = 0; i < 14; i++) {
       const z = (i + 1 - phase) / 14;
       const y = horizon + (h - horizon) * z * z;
@@ -155,7 +155,7 @@ export class StageBackground {
     const cols = ['#ffffff', c1, c3];
     for (let i = 0; i < 70; i++) {
       const speed = 0.15 + hash(i) * 0.5;
-      const p = (hash(i + 100) + sec * speed) % 1;
+      const p = fract(hash(i + 100) + sec * speed);
       const x = (hash(i + 200) * 1.4 - 0.2) * w + p * w * 0.35;
       const y = p * (h + 120) - 60;
       const len = 20 + hash(i + 300) * 60 * (1 + pulse);
@@ -185,7 +185,7 @@ export class StageBackground {
     const cols = [c1, c2, c3];
     for (let i = 0; i < 26; i++) {
       const speed = 0.05 + hash(i) * 0.12;
-      const p = (hash(i + 50) + sec * speed) % 1;
+      const p = fract(hash(i + 50) + sec * speed);
       const size = 10 + hash(i + 80) * 26;
       const x = hash(i + 90) * w + Math.sin(sec * 1.5 + i) * 20;
       const y = h + size - p * (h + size * 2);
@@ -252,7 +252,7 @@ export class StageBackground {
     ctx.restore();
     for (let i = 0; i < 40; i++) {
       const speed = 0.6 + hash(i) * 1.4;
-      const p = (hash(i + 10) + sec * speed) % 1;
+      const p = fract(hash(i + 10) + sec * speed);
       const y = h * (0.35 + hash(i + 20) * 0.65);
       const len = 60 + hash(i + 30) * 200;
       const x = w + len - p * (w + len * 2);
@@ -288,7 +288,7 @@ export class StageBackground {
       const cy = Math.floor(hash(i + b * 17 + 5) * rows) * cell + off - cell;
       ctx.fillStyle = rgba(i % 4 === 0 ? c3 : c1, 0.25 + 0.5 * pulse);
       ctx.fillRect(cx - 3, cy - 3, 6, 6);
-      ctx.strokeStyle = rgba(c1, 0.35 * (1 - (beat % 1)));
+      ctx.strokeStyle = rgba(c1, 0.35 * (1 - fract(beat)));
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + (hash(i + 9) > 0.5 ? cell * 2 : 0), cy + (hash(i + 9) > 0.5 ? 0 : cell * 2));
@@ -316,7 +316,7 @@ export class StageBackground {
   }
 
   private rings(ctx: CanvasRenderingContext2D, w: number, h: number, beat: number, c1: string, c2: string) {
-    const frac = beat % 1;
+    const frac = fract(beat);
     for (let i = 0; i < 4; i++) {
       const r = (frac + i) * Math.max(w, h) * 0.18;
       ctx.strokeStyle = rgba(i % 2 ? c1 : c2, 0.35 * (1 - (frac + i) / 4));
@@ -326,4 +326,9 @@ export class StageBackground {
       ctx.stroke();
     }
   }
+}
+
+/** Fractional part that stays in [0, 1) for negative times (the lead-in). */
+function fract(x: number): number {
+  return x - Math.floor(x);
 }
