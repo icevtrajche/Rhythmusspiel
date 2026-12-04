@@ -22,6 +22,7 @@
     onRetry,
     onContinue,
     onApplyOffset,
+    online = false,
   }: {
     result: PlayResult;
     outcome: SaveOutcome | null;
@@ -30,6 +31,8 @@
     onRetry: () => void;
     onContinue: () => void;
     onApplyOffset: (deltaMs: number) => void;
+    /** After an online round: no retry, continue goes back to the room. */
+    online?: boolean;
   } = $props();
 
   const spec = $derived(getSpec(result.songId));
@@ -72,7 +75,7 @@
       e.preventDefault();
       audio.playSfx('select', 0.6);
       onContinue();
-    } else if (e.code === 'KeyR') {
+    } else if (e.code === 'KeyR' && !online) {
       e.preventDefault();
       audio.playSfx('select', 0.6);
       onRetry();
@@ -187,8 +190,10 @@
         {/if}
       </div>
     {/if}
-    <button class="btn" onclick={onRetry}><b class="kbd">R</b>RETRY</button>
-    <button class="btn primary" onclick={onContinue}>CONTINUE ▶</button>
+    {#if !online}
+      <button class="btn" onclick={onRetry}><b class="kbd">R</b>RETRY</button>
+    {/if}
+    <button class="btn primary" onclick={onContinue}>{online ? 'VERSUS RESULTS ▶' : 'CONTINUE ▶'}</button>
   </footer>
 </div>
 

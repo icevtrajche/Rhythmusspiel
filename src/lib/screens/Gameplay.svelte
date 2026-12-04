@@ -10,6 +10,9 @@
   import { jacketSvg } from '../jacket';
   import { getChart, getSpec, loadSongAudio } from '../library';
   import type { Settings } from '../settings';
+  import type { Room } from '../online/room';
+  import { roundSeed } from '../online/room';
+  import type { Standing } from '../online/roomLogic';
 
   let {
     songId,
@@ -19,6 +22,7 @@
     onFinish,
     onRetry,
     onQuit,
+    online = null,
   }: {
     songId: string;
     difficulty: Difficulty;
@@ -27,6 +31,8 @@
     onFinish: (result: PlayResult, music: MusicHandle | null) => void;
     onRetry: () => void;
     onQuit: () => void;
+    /** Set for an online versus round: no pausing, synced start, live scores. */
+    online?: { room: Room; round: number } | null;
   } = $props();
 
   const TIPS = [
@@ -54,8 +60,40 @@
   let countdown = $state(0);
   let countdownToken = 0;
   let destroyed = false;
+  let waiting = $state(false);
+  let rivals = $state<Standing[]>([]);
+  let liveTimer: ReturnType<typeof setInterval> | null = null;
+  let unsubRoom: (() => void) | null = null;
 
-  const PAUSE_ITEMS = ['CONTINUE', 'RETRY', 'QUIT'] as const;
+  const PAUSE_ITEMS = $derived(online ? (['CONTINUE', 'QUIT'] as const) : (['CONTINUE', 'RETRY', 'QUIT'] as const));
+
+  /** Online: report "loaded", then wait for the host's go signal. */
+  function waitForGo(room: Room, round: number): Promise<number> {
+    return new Promise((resolve) => {
+      let done = false;
+      const off = room.subscribe((snap) => {
+        if (done || snap.round !== round || snap.phase !== 'playing') return;
+        done = true;
+        queueMicrotask(() => off());
+        resolve(snap.startAt);
+      });
+    });
+  }
+
+  function startLiveFeed(room: Room, startPerf: number, lengthMs: number) {
+    liveTimer = setInterval(() => {
+      const eng = session?.engine;
+      if (!eng) return;
+      room.sendLive({
+        score: eng.score,
+        combo: eng.combo,
+        accuracy: eng.accuracy,
+        life: eng.life,
+        failed: eng.failed,
+        progress: Math.max(0, Math.min(1, (performance.now() - startPerf) / lengthMs)),
+      });
+    }, 300);
+  }
 
   const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -68,20 +106,40 @@
       const rest = 1500 - (performance.now() - startedAt);
       if (rest > 0) await sleep(rest);
       if (destroyed) return;
+      let leadInMs: number | undefined;
+      if (online) {
+        const { room, round } = online;
+        unsubRoom = room.subscribe((snap) => (rivals = snap.standings));
+        waiting = true;
+        const go = waitForGo(room, round);
+        await room.reportLoaded(round);
+        const startAt = await go;
+        waiting = false;
+        if (destroyed) return;
+        leadInMs = Math.max(300, startAt - Date.now());
+      }
       const s = getSpec(songId);
       phase = 'playing';
+      const chartNow = getChart(songId, difficulty);
       session = new GameSession({
         canvas,
-        chart: getChart(songId, difficulty),
+        chart: chartNow,
+        leadInMs,
+        seed: online ? roundSeed(online.room.code, online.round) : undefined,
         song: { id: s.id, title: s.title, artist: s.artist, bpm: s.bpm, colors: s.theme.colors, pattern: s.theme.pattern },
         difficulty,
         buffer,
         play,
         settings: $state.snapshot(settings) as Settings,
-        onComplete: (result) => onFinish(result, session?.takeMusic() ?? null),
+        onComplete: (result) => {
+          stopLiveFeed();
+          online?.room.sendFinal(result);
+          onFinish(result, session?.takeMusic() ?? null);
+        },
         onPauseRequest: togglePause,
       });
       session.start();
+      if (online) startLiveFeed(online.room, performance.now() + (leadInMs ?? 0), chartNow.songLengthMs / play.rate);
     } catch (err) {
       console.error(err);
       error = err instanceof Error ? err.message : String(err);
@@ -89,8 +147,31 @@
     }
   }
 
+  /** Leaving mid-song; online that counts as giving up the round. */
+  function quit() {
+    if (online) {
+      const eng = session?.engine;
+      stopLiveFeed();
+      online.room.forfeit(
+        eng ? { score: eng.score, combo: eng.combo, accuracy: eng.accuracy, life: 0, failed: true, progress: 0 } : undefined,
+      );
+    }
+    onQuit();
+  }
+
+  function stopLiveFeed() {
+    if (liveTimer) clearInterval(liveTimer);
+    liveTimer = null;
+  }
+
   function togglePause() {
     if (!session || session.isOver) return;
+    if (online) {
+      // Online rounds can't be paused: the menu only offers to give up.
+      menu = menu === 'none' ? 'paused' : 'none';
+      pauseIndex = 0;
+      return;
+    }
     if (menu === 'none') {
       session.pause();
       menu = 'paused';
@@ -119,20 +200,22 @@
   function choosePause(i: number) {
     const item = PAUSE_ITEMS[i];
     audio.playSfx('select', 0.6);
-    if (item === 'CONTINUE') void resumeWithCountdown();
-    else if (item === 'RETRY') onRetry();
-    else onQuit();
+    if (item === 'CONTINUE') {
+      if (online) menu = 'none';
+      else void resumeWithCountdown();
+    } else if (item === 'RETRY') onRetry();
+    else quit();
   }
 
   function onKey(e: KeyboardEvent) {
     if (phase === 'error' && (e.key === 'Escape' || e.key === 'Enter')) {
       e.preventDefault();
-      onQuit();
+      quit();
       return;
     }
     if (phase === 'loading' && e.key === 'Escape') {
       e.preventDefault();
-      onQuit();
+      quit();
       return;
     }
     if (menu !== 'paused') return;
@@ -152,6 +235,8 @@
     return () => {
       destroyed = true;
       countdownToken++;
+      stopLiveFeed();
+      unsubRoom?.();
       session?.destroy();
       session = null;
     };
@@ -186,7 +271,13 @@
           </div>
         </div>
         <div class="bar"><i style:width="{Math.round(progress * 100)}%"></i></div>
-        <div class="status">{progress < 1 ? 'SYNTHESIZING MUSIC…' : 'READY!'} {Math.round(progress * 100)}%</div>
+        <div class="status">
+          {#if waiting}
+            WAITING FOR OTHER PLAYERS…
+          {:else}
+            {progress < 1 ? 'SYNTHESIZING MUSIC…' : 'READY!'} {Math.round(progress * 100)}%
+          {/if}
+        </div>
         <div class="tip">TIP: {tip}</div>
       </div>
     </div>
@@ -195,7 +286,7 @@
       <div class="stage-card error">
         <h2>Couldn’t start the song</h2>
         <p>{error}</p>
-        <button class="btn" onclick={onQuit}>BACK</button>
+        <button class="btn" onclick={quit}>BACK</button>
       </div>
     </div>
   {/if}
@@ -203,7 +294,8 @@
   {#if menu === 'paused'}
     <div class="overlay" transition:fade={{ duration: 100 }}>
       <div class="pause panel" role="dialog" aria-modal="true" aria-label="Paused">
-        <div class="skew-chip"><span>PAUSED</span></div>
+        <div class="skew-chip"><span>{online ? 'VERSUS' : 'PAUSED'}</span></div>
+        {#if online}<p class="note">Online rounds keep playing — quitting gives up this round.</p>{/if}
         {#each PAUSE_ITEMS as item, i}
           <button class="pause-item" class:active={i === pauseIndex} onclick={() => choosePause(i)} onmouseenter={() => (pauseIndex = i)}>
             {item}
@@ -218,6 +310,20 @@
         <span in:fly={{ y: -20, duration: 200 }}>{countdown}</span>
       {/key}
     </div>
+  {/if}
+
+  {#if online && phase === 'playing' && rivals.length}
+    <ol class="rivals" aria-label="Live standings">
+      {#each rivals.slice(0, 6) as r (r.id)}
+        <li class:me={r.id === online.room.me.id} class:out={r.failed || r.left}>
+          <b class="place">{r.place}</b>
+          {#if r.avatar}<img src={r.avatar} alt="" />{/if}
+          <span class="who">{r.id === online.room.me.id ? 'YOU' : r.name}</span>
+          <span class="pts">{r.failed ? 'FAILED' : r.left ? 'LEFT' : r.score.toLocaleString('en-US')}</span>
+          <i style:width="{Math.round(r.progress * 100)}%"></i>
+        </li>
+      {/each}
+    </ol>
   {/if}
 </div>
 
@@ -385,6 +491,78 @@
     text-shadow:
       0 0 30px var(--pink),
       0 6px 0 #000;
+  }
+  .note {
+    margin: -4px 0 6px;
+    font-size: 12px;
+    text-align: center;
+    color: var(--dim);
+  }
+  .rivals {
+    position: absolute;
+    top: 82px;
+    right: 12px;
+    width: 210px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .rivals li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px 6px;
+    border-radius: 4px;
+    background: rgba(8, 6, 20, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font: 700 12px var(--font-mono);
+    overflow: hidden;
+  }
+  .rivals li.me {
+    border-color: var(--pink);
+    box-shadow: 0 0 10px rgba(255, 63, 164, 0.45);
+  }
+  .rivals li.out {
+    opacity: 0.5;
+  }
+  .rivals .place {
+    font: italic 900 15px var(--font-display);
+    color: var(--yellow);
+    width: 14px;
+  }
+  .rivals img {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+  }
+  .rivals .who {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rivals i {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--cyan), var(--pink));
+  }
+  @media (max-width: 760px) {
+    .rivals {
+      top: 70px;
+      width: 150px;
+      font-size: 11px;
+    }
+    .rivals img {
+      display: none;
+    }
   }
   @media (max-width: 520px) {
     .stage-body {

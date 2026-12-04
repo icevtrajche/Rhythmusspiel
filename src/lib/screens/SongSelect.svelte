@@ -36,6 +36,7 @@
     onBack,
     onOptions,
     onTutorial,
+    pickMode = false,
   }: {
     songId: string;
     difficulty: Difficulty;
@@ -49,6 +50,8 @@
     onBack: () => void;
     onOptions: () => void;
     onTutorial: () => void;
+    /** Choosing the song for an online room instead of playing it. */
+    pickMode?: boolean;
   } = $props();
 
   const SLOT_H = 86;
@@ -230,8 +233,8 @@
 
 <div class="select arcade-bg">
   <header>
-    <button class="back" onclick={onBack}>◀ TITLE</button>
-    <div class="skew-chip heading"><span>SELECT MUSIC</span></div>
+    <button class="back" onclick={onBack}>◀ {pickMode ? 'ROOM' : 'TITLE'}</button>
+    <div class="skew-chip heading"><span>{pickMode ? 'PICK ROOM SONG' : 'SELECT MUSIC'}</span></div>
     <div class="header-right">
       <button class="btn small" onclick={onTutorial}>TUTORIAL</button>
       <button class="btn small" onclick={onOptions}>OPTIONS</button>
@@ -354,7 +357,7 @@
       <span><b class="kbd">O</b>Options</span>
       <span><b class="kbd">ENTER</b>Start</span>
     </span>
-    <button class="btn go start" onclick={start}>START ▶</button>
+    <button class="btn go start" onclick={start}>{pickMode ? 'CHOOSE ✓' : 'START ▶'}</button>
   </footer>
 
   {#if modsOpen}

@@ -8,16 +8,19 @@
     onStart,
     onTutorial,
     onOptions,
+    onOnline,
   }: {
     tutorialDone: boolean;
     overlayOpen: boolean;
     onStart: () => void;
     onTutorial: () => void;
     onOptions: () => void;
+    onOnline: () => void;
   } = $props();
 
   const ITEMS = [
     { id: 'start', label: 'GAME START', sub: 'Pick a song and play' },
+    { id: 'online', label: 'ONLINE VERSUS', sub: 'Race friends live with a room code' },
     { id: 'tutorial', label: 'TUTORIAL', sub: 'Learn the basics in two minutes' },
     { id: 'options', label: 'OPTIONS', sub: 'Keys, scroll speed, offset & audio' },
   ] as const;
@@ -30,7 +33,7 @@
     await audio.unlock();
     audio.playSfx('start', 0.7);
     awake = true;
-    index = tutorialDone ? 0 : 1;
+    index = tutorialDone ? 0 : 2;
   }
 
   function choose(i: number) {
@@ -38,6 +41,7 @@
     const id = ITEMS[i].id;
     audio.playSfx('select', 0.7);
     if (id === 'start') onStart();
+    else if (id === 'online') onOnline();
     else if (id === 'tutorial') onTutorial();
     else onOptions();
   }

@@ -29,6 +29,10 @@ jobs:
         continue-on-error: true
       - name: Build
         run: npm run build
+        env:
+          # Optional: set these as repository variables instead of editing src/lib/online/config.ts
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
