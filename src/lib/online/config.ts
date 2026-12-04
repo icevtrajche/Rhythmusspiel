@@ -7,6 +7,6 @@
  * VITE_SUPABASE_ANON_KEY, e.g. GitHub repository variables).
  */
 export const SUPABASE_CONFIG = {
-  url: '',
-  anonKey: '',
+  url: 'https://ejqaecijrwddjjgfhirr.supabase.co',
+  anonKey: 'sb_publishable_GYIVDVNPMNhBwfhm2d95Rw_dw5vaCkt',
 };
